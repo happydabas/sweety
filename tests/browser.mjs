@@ -54,7 +54,7 @@ await click("Delete");
 await click("Reports");
 await click("Previous month");
 await p.waitForSelector(".record");
-await p.locator('[role="status"]').waitFor({ state: "hidden" });
+await p.getByText("Reading deleted").waitFor({ state: "hidden" });
 await p.screenshot({ path: "screenshots/report.png" });
 await click("Account");
 await click("Sign out");
