@@ -23,3 +23,31 @@ BEGIN
 END $$;
 CREATE OR REPLACE TRIGGER reading_changed AFTER INSERT OR UPDATE OR DELETE ON readings
 FOR EACH ROW EXECUTE FUNCTION bump_revision();
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS registration text,
+ ADD COLUMN IF NOT EXISTS specialty text, ADD COLUMN IF NOT EXISTS clinic text,
+ ADD COLUMN IF NOT EXISTS review text CHECK(review IN ('pending','approved','rejected')),
+ ADD COLUMN IF NOT EXISTS code text UNIQUE;
+UPDATE users SET review='approved',code='DOC-10482',registration='DEMO-001',specialty='Endocrinology',clinic='Sweety Demo Clinic'
+ WHERE role='doctor' AND email='doctor@sweety.test' AND review IS NULL;
+ALTER TABLE assignments ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'connected'
+ CHECK(status IN ('pending','connected','rejected','cancelled','disconnected')),
+ ADD COLUMN IF NOT EXISTS changed_at timestamptz NOT NULL DEFAULT now();
+CREATE TABLE IF NOT EXISTS notices(
+ id serial PRIMARY KEY, owner integer NOT NULL REFERENCES users ON DELETE CASCADE,
+ message text NOT NULL, seen boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE OR REPLACE FUNCTION connection_event() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE target integer; actor integer; action text;
+BEGIN
+ IF NEW.status='pending' OR NEW.status='cancelled' OR NEW.status='disconnected' THEN
+ target=NEW.doctor_id; actor=NEW.patient_id;
+ ELSE target=NEW.patient_id; actor=NEW.doctor_id; END IF;
+ action=CASE NEW.status WHEN 'pending' THEN ' sent a connection request.'
+ WHEN 'cancelled' THEN ' cancelled their request.' WHEN 'connected' THEN ' accepted your request.'
+ WHEN 'rejected' THEN ' declined your request.' ELSE ' stopped sharing readings.' END;
+ INSERT INTO notices(owner,message) SELECT target,name||action FROM users WHERE id=actor;
+ RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER connection_changed AFTER INSERT OR UPDATE OF status ON assignments
+FOR EACH ROW EXECUTE FUNCTION connection_event();

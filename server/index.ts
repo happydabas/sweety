@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import express from "express";
 import { Redis } from "ioredis";
 import { Queue, Worker } from "bullmq";
@@ -39,7 +40,10 @@ if (url) {
     )
     .catch(console.error);
 }
-app.use("/api", api(db.query, cache));
+const reviewerKey = process.env.REVIEWER_KEY || randomBytes(16).toString("hex");
+if (!process.env.REVIEWER_KEY)
+  console.log("Local demo reviewer key (keep private):", reviewerKey);
+app.use("/api", api(db.query, cache, reviewerKey));
 app.use(express.static("client/dist"));
 const port = Number(process.env.PORT || 3000);
 app.listen(port, process.env.HOST || "127.0.0.1", () =>

@@ -97,9 +97,11 @@ it("isolates accounts, limits doctors and revokes sessions", async () => {
     .put("/readings/" + key)
     .send(sample)
     .expect(404);
-  await db.query("UPDATE users SET role='doctor' WHERE id=2");
+  await db.query(
+    "UPDATE users SET role='doctor', review='approved' WHERE id=2",
+  );
   await b.get("/reports?patient=1&date=2024-12-31&period=daily").expect(403);
-  await db.query("INSERT INTO assignments VALUES(2,1)");
+  await db.query("INSERT INTO assignments(doctor_id,patient_id) VALUES(2,1)");
   await b.get("/reports?patient=1&date=2024-12-31&period=daily").expect(200);
   await b
     .delete("/readings/" + key)

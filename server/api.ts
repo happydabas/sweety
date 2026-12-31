@@ -1,3 +1,4 @@
+import { connections, reviewRoutes } from "./connections";
 import express, { type ErrorRequestHandler } from "express";
 import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
@@ -20,7 +21,7 @@ const cookie = {
   secure: process.env.SECURE_COOKIE === "true",
   path: "/",
 };
-export function api(q: Query, cache?: Redis) {
+export function api(q: Query, cache?: Redis, reviewKey?: string) {
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json({ limit: "12kb" }));
@@ -33,6 +34,7 @@ export function api(q: Query, cache?: Redis) {
     );
     next();
   });
+  app.use(reviewRoutes(q, reviewKey));
   app.get("/health", async (_, res) => {
     await q("SELECT 1");
     res.json({ ok: true });
@@ -47,9 +49,37 @@ export function api(q: Query, cache?: Redis) {
         .min(1, "Enter your name.")
         .max(80)
         .parse(req.body.name);
+      const role = z
+        .enum(["doctor", "patient"])
+        .default("patient")
+        .parse(req.body.role);
+      if (email.endsWith("@sweety.test"))
+        return res
+          .status(400)
+          .json({ error: "This address is reserved for demo accounts." });
+      const field = z
+        .string()
+        .trim()
+        .min(1, "Complete your doctor profile.")
+        .max(120);
+      const info =
+        role === "doctor"
+          ? z
+              .object({ registration: field, specialty: field, clinic: field })
+              .parse(req.body)
+          : null;
       [user] = await q(
-        "INSERT INTO users(name,email,password_hash) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING id",
-        [name, email, await bcrypt.hash(password, 10)],
+        "INSERT INTO users(name,email,password_hash,role,review,registration,specialty,clinic) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING id",
+        [
+          name,
+          email,
+          await bcrypt.hash(password, 10),
+          role,
+          info ? "pending" : null,
+          info?.registration ?? null,
+          info?.specialty ?? null,
+          info?.clinic ?? null,
+        ],
       );
       if (!user)
         return res.status(409).json({ error: "Email already registered." });
@@ -76,7 +106,7 @@ export function api(q: Query, cache?: Redis) {
   });
   app.use(async (req, res, next) => {
     const [user] = await q(
-      "SELECT id,name,email,role FROM users JOIN sessions ON user_id=id WHERE digest=$1 AND expires>now()",
+      "SELECT id,name,email,role,review,code,clinic,specialty,registration FROM users JOIN sessions ON user_id=id WHERE digest=$1 AND expires>now()",
       [res.locals.digest],
     );
     if (!user) return res.status(401).json({ error: "Please sign in." });
@@ -88,11 +118,12 @@ export function api(q: Query, cache?: Redis) {
     await q("DELETE FROM sessions WHERE digest=$1", [res.locals.digest]);
     res.clearCookie("sid", cookie).json({ ok: true });
   });
+  app.use(connections(q));
   app.get("/patients", async (_, res) => {
     if (res.locals.user.role !== "doctor") return res.sendStatus(403);
     res.json(
       await q(
-        "SELECT id,name,email FROM users JOIN assignments ON patient_id=id WHERE doctor_id=$1 ORDER BY name",
+        "SELECT id,name,email FROM users JOIN assignments ON patient_id=id WHERE doctor_id=$1 AND status='connected' ORDER BY name",
         [res.locals.user.id],
       ),
     );
@@ -110,7 +141,7 @@ export function api(q: Query, cache?: Redis) {
       if (
         !(
           await q(
-            "SELECT 1 FROM assignments WHERE doctor_id=$1 AND patient_id=$2",
+            "SELECT 1 FROM assignments WHERE doctor_id=$1 AND patient_id=$2 AND status='connected'",
             [u.id, pid],
           )
         ).length
@@ -147,13 +178,11 @@ export function api(q: Query, cache?: Redis) {
             day,
           ])
         ).length === 4;
-      res
-        .status(409)
-        .json({
-          error: full
-            ? "You can add only 4 readings per day."
-            : "You already have an " + slots[slot] + " reading for this date.",
-        });
+      res.status(409).json({
+        error: full
+          ? "You can add only 4 readings per day."
+          : "You already have an " + slots[slot] + " reading for this date.",
+      });
     }
   };
   app.post("/readings", save);

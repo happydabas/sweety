@@ -13,7 +13,10 @@ export async function seed(q: Query) {
     );
   }
   await q(
-    "INSERT INTO assignments SELECT d.id,p.id FROM users d,users p WHERE d.email='doctor@sweety.test' AND p.email IN ('patient@sweety.test','isha@sweety.test') ON CONFLICT DO NOTHING",
+    "UPDATE users SET review='approved',code='DOC-10482',registration='DEMO-001',specialty='Endocrinology',clinic='Sweety Demo Clinic' WHERE email='doctor@sweety.test' AND role='doctor' AND review IS NULL",
+  );
+  await q(
+    "INSERT INTO assignments(doctor_id,patient_id) SELECT d.id,p.id FROM users d,users p WHERE d.email='doctor@sweety.test' AND p.email IN ('patient@sweety.test','isha@sweety.test') ON CONFLICT DO NOTHING",
   );
   await q(
     `INSERT INTO readings(user_id,day,slot,value)
