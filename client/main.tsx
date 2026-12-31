@@ -1,9 +1,9 @@
 import React,{useEffect,useState,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
-import {LayoutGrid,History,ChartNoAxesCombined,Plus,CalendarDays,Moon,Sun,LogOut,Pencil,Trash2,Download,ChevronLeft,ChevronRight,Check,ArrowRight} from 'lucide-react'
+import {X,LayoutGrid,History,ChartNoAxesCombined,Plus,CalendarDays,Moon,Sun,LogOut,Pencil,Trash2,Download,ChevronLeft,ChevronRight,Check,ArrowRight} from 'lucide-react'
 import {slots} from '../shared/rules'
 import {Login,Brand,Stats,Form,api,fmt,icons,type Entry,type Report} from './components'
-import Chart from './Chart'
+const Chart=React.lazy(()=>import("./Chart"))
 import '@fontsource-variable/manrope'
 import './style.css'
 type Person={id:number,name:string,email:string}
@@ -78,4 +78,4 @@ function Home({user,logout,dark,toggle}:{user:User,logout:()=>void,dark:boolean,
  <dialog ref={modal} onCancel={close}>{entry?<Form entry={entry} today={user.today} close={close} onSave={async data=>{await api(entry.id?'readings/'+entry.id:'readings',data,entry.id?'PUT':'POST');saved(entry.id?'Reading updated':'Reading saved')}}/>:remove?<><h2>Delete reading?</h2><p>{fmt(remove.day,true)} · {slots[remove.slot]} · {remove.value} mg/dl</p><div className="row"><button onClick={close}>Cancel</button><button className="primary danger" onClick={async()=>{try{await api('readings/'+remove.id,{},'DELETE');saved('Reading deleted')}catch(e:any){close();warn(e.message)}}}>Delete</button></div></>:profile&&<><div className="row"><h2>{user.name}</h2><button aria-label="Close" onClick={close}><X/></button></div><p>{user.email} · {user.role}</p><button className="outline" onClick={async()=>{await api('logout',{});logout()}}><LogOut/>Sign out</button></>}</dialog>
  {toast&&<div role="status"><Check/>{toast}</div>}</>
 }
-createRoot(document.getElementById('root')!).render(<App/>)
+createRoot(document.getElementById('root')!).render(<React.Suspense fallback={<div>Loading…</div>}><App/></React.Suspense>)

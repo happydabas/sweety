@@ -5,7 +5,7 @@ import {connect,today,zone} from './db'
 import {api} from './api'
 import {seed} from './demo'
 const db=await connect()
-if(process.env.SEED_DEMO==='true')await seed(db.query)
+if(process.env.SEED_DEMO==='true' && !(await db.query('SELECT 1 FROM users LIMIT 1')).length)await seed(db.query)
 const app=express()
 const url=process.env.REDIS_URL
 const cache=url?new Redis(url,{maxRetriesPerRequest:1,enableOfflineQueue:false}):undefined
