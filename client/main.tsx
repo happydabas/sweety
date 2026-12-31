@@ -31,7 +31,7 @@ import {
 const Chart = React.lazy(() => import("./Chart"));
 import "@fontsource-variable/manrope";
 import "@fontsource-variable/source-serif-4";
-import { DayPicker, Hills } from "./Journal";
+import { DayPicker, SlotWeek } from "./Journal";
 import "./style.css";
 type Person = { id: number; name: string; email: string };
 type User = Person & { role: string; today: string };
@@ -422,8 +422,7 @@ function Home({
             <>
               <div className="grid">
                 <section className="summary">
-                  <div className="landscape">
-                    <Hills />
+                  <div className="readingSummary">
                     <div className="latest">
                       <small>Latest reading</small>
                       <strong>
@@ -433,6 +432,9 @@ function Home({
                         {latest ? slots[latest.slot] : "No entries yet"}
                       </div>
                     </div>
+                    {latest && (
+                      <SlotWeek day={journal} slot={latest.slot} rows={trend} />
+                    )}
                   </div>
                   <div className="numbers">
                     {["Average", "Lowest", "Highest"].map((label, i) => (
