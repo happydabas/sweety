@@ -80,3 +80,45 @@ export function api(q:Query,cache?:Redis){
  const rows=await q('DELETE FROM readings WHERE user_id=$1 AND id=$2 RETURNING id',[res.locals.uid,id.parse(req.params.id)])
  res.status(rows.length?200:404).json(rows[0]||{error:'Reading not found.'})
  })
+ app.get(['/readings','/export'],async(req,res)=>{
+ const {from,to,slot,page,limit}=z.object({from:z.iso.date().optional(),to:z.iso.date().optional(),slot:z.coerce.number().int().min(0).max(3).optional(),page:id.max(1000000).default(1),limit:id.max(100).default(20)}).parse(req.query)
+ if(from&&to&&from>to)return res.status(400).json({error:'Start date must precede end date.'})
+ const where=' FROM readings WHERE user_id=$1 AND ($2::date IS NULL OR day >= $2) AND ($3::date IS NULL OR day <= $3) AND ($4::int IS NULL OR slot=$4)'
+ const params=[res.locals.uid,from??null,to??null,slot??null]
+ const sql='SELECT id,day::text AS day,slot,value'+where+' ORDER BY readings.day DESC, slot DESC'
+ if(req.path==='/export'){
+ const all=await q(sql,params)
+ return res.type('text/csv').send(['Date,Slot,mg/dl',...all.map(r=>[r.day,slots[r.slot],r.value].join(','))].join('\n'))
+ }
+ const [{total}]=await q('SELECT count(*)::int AS total'+where,params)
+ res.json({total,rows:await q(sql+' LIMIT $5 OFFSET $6',[...params,limit,(page-1)*limit])})
+ })
+ app.get('/reports',async(req,res)=>{
+ const {date,period}=z.object({date:validDay(today()),period:z.enum(['daily','mtd','monthly','trend'])}).parse(req.query)
+ const first=date.slice(0,7)+'-01'
+ const shift=(d:string,n:number)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10)
+ const end=period==='monthly'?shift(first,-1):date
+ const start=period==='daily'?date:period==='trend'?shift(date,-13):end.slice(0,7)+'-01'
+ const uid=res.locals.uid
+ let key=''
+ if(cache?.status==='ready'){
+ const [user]=await q('SELECT revision FROM users WHERE id=$1',[uid])
+ key=['sweety',uid,user.revision,start,end].join(':')
+ const hit=await cache.get(key).catch(()=>null)
+ if(hit)return res.json(JSON.parse(hit))
+ }
+ const rows=await q('SELECT id,day::text AS day,slot,value FROM readings WHERE user_id=$1 AND day BETWEEN $2 AND $3 ORDER BY readings.day,slot',[uid,start,end])
+ const values=rows.map(r=>Number(r.value))
+ const count=values.length
+ const report={start,end,rows,count,high:count?Math.max(...values):null,low:count?Math.min(...values):null,avg:count?Math.round(values.reduce((a,b)=>a+b,0)*10/count)/10:null}
+ if(key)await cache!.set(key,JSON.stringify(report),'EX',600).catch(()=>{})
+ res.json(report)
+ })
+ const errors:ErrorRequestHandler=(err,req,res,next)=>{
+ if(err instanceof z.ZodError)return res.status(400).json({error:err.issues[0].message})
+ if(err.status===400||err.status===413)return res.status(err.status).json({error:'Invalid request body.'})
+ console.error(err.code||err.name);res.status(500).json({error:'Something went wrong. Please try again.'})
+ }
+ app.use(errors)
+ return app
+}
