@@ -50,7 +50,10 @@ export async function api(
 export function Brand() {
   return <strong className="brand">Sweety</strong>;
 }
+import { Review } from "./Connections";
 export function Login({ done }: { done: () => void }) {
+  const [review, reviewMode] = useState(false),
+    [role, choose] = useState("patient");
   const [register, set] = useState(false),
     [show, toggle] = useState(false),
     [err, error] = useState(""),
@@ -67,6 +70,7 @@ export function Login({ done }: { done: () => void }) {
       wait(false);
     }
   }
+  if (review) return <Review back={() => reviewMode(false)} />;
   return (
     <main className="auth">
       <section>
@@ -74,7 +78,7 @@ export function Login({ done }: { done: () => void }) {
         <h1>{register ? "Create your account" : "Welcome back"}</h1>
         <p>
           {register
-            ? "Start tracking your daily readings."
+            ? "Choose your role. Use fictional details for this demo."
             : "Sign in to your glucose journal."}
         </p>
         <form
@@ -83,6 +87,36 @@ export function Login({ done }: { done: () => void }) {
             submit(Object.fromEntries(new FormData(e.currentTarget)));
           }}
         >
+          {register && (
+            <label>
+              Account type
+              <select
+                name="role"
+                value={role}
+                onChange={(e) => choose(e.target.value)}
+              >
+                <option value="patient">Patient</option>
+                <option value="doctor">Doctor</option>
+              </select>
+            </label>
+          )}
+          {register && role === "doctor" && (
+            <>
+              <label>
+                Medical registration number
+                <input required name="registration" maxLength={120} />
+              </label>
+              <label>
+                Specialization
+                <input required name="specialty" maxLength={120} />
+              </label>
+              <label>
+                Hospital or clinic
+                <input required name="clinic" maxLength={120} />
+              </label>
+              <small>Doctor access requires manual approval.</small>
+            </>
+          )}
           {register && (
             <label>
               Name
@@ -151,6 +185,9 @@ export function Login({ done }: { done: () => void }) {
             </button>
           ))}
         </div>
+        <button className="review" onClick={() => reviewMode(true)}>
+          Doctor application review
+        </button>
       </section>
     </main>
   );

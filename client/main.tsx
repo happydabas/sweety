@@ -2,6 +2,8 @@ import React, { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   X,
+  Bell,
+  Users,
   LayoutGrid,
   History,
   ChartNoAxesCombined,
@@ -33,7 +35,15 @@ import "@fontsource-variable/manrope";
 import "@fontsource-variable/source-serif-4";
 import { DayPicker, SlotWeek } from "./Journal";
 import "./style.css";
-type Person = { id: number; name: string; email: string };
+import {
+  Connections,
+  Pending,
+  Inbox,
+  type Link,
+  type Notice,
+  type Profile,
+} from "./Connections";
+type Person = Profile;
 type User = Person & { role: string; today: string };
 function App() {
   const [user, set] = useState<User | null>(),
@@ -50,15 +60,19 @@ function App() {
       {user === undefined ? (
         <p>Loading…</p>
       ) : user ? (
-        <Home
-          user={user}
-          logout={() => set(null)}
-          toggle={() => {
-            localStorage.theme = dark ? "light" : "dark";
-            theme(!dark);
-          }}
-          dark={dark}
-        />
+        user.role === "doctor" && user.review !== "approved" ? (
+          <Pending user={user} logout={() => set(null)} />
+        ) : (
+          <Home
+            user={user}
+            logout={() => set(null)}
+            toggle={() => {
+              localStorage.theme = dark ? "light" : "dark";
+              theme(!dark);
+            }}
+            dark={dark}
+          />
+        )
       ) : (
         <Login done={load} />
       )}
@@ -122,18 +136,48 @@ function Home({
     const t = setTimeout(() => notify(""), 2600);
     return () => clearTimeout(t);
   }, [toast]);
+  const [links, updateLinks] = useState<Link[]>([]),
+    [notices, updateNotices] = useState<Notice[]>([]),
+    [sync, reload] = useState(0),
+    [syncError, fail] = useState("");
+  const syncNow = () => reload((n) => n + 1);
   useEffect(() => {
-    if (doctor)
-      api("patients")
-        .then((p) => {
-          list(p);
-          pick(p[0]?.id || 0);
-          if (!p.length) wait(false);
-        })
-        .catch((e) => warn(e.message));
-  }, []);
+    let current = true;
+    const load = async () => {
+      try {
+        const result = await api("connections");
+        if (!current) return;
+        fail("");
+        updateLinks(result.links);
+        updateNotices(result.notices);
+        if (doctor) {
+          const connected = result.links
+            .filter((p: Link) => p.status === "connected")
+            .sort((a: Link, b: Link) => a.name.localeCompare(b.name));
+          list(connected);
+          if (!connected.some((p: Link) => p.id === pid)) {
+            wait(!!connected.length);
+            show(undefined);
+            fill([]);
+            graph([]);
+            pick(connected[0]?.id || 0);
+          }
+        }
+      } catch (e: any) {
+        if (current) fail(e.message);
+      }
+    };
+    load();
+    const timer = setInterval(load, 5000);
+    window.addEventListener("focus", load);
+    return () => {
+      current = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", load);
+    };
+  }, [sync, pid]);
   useEffect(() => {
-    if (doctor && !pid) return;
+    if (tab >= 3 || (doctor && !pid)) return;
     let active = true;
     wait(true);
     warn("");
@@ -217,13 +261,21 @@ function Home({
         <div className="wrap">
           <Brand />
           <nav>
-            {["Overview", "History", "Reports"].map((n, i) => {
-              const Icon = [LayoutGrid, History, ChartNoAxesCombined][i];
+            {[
+              "Overview",
+              "History",
+              "Reports",
+              doctor ? "My patients" : "My doctors",
+            ].map((n, i) => {
+              const Icon = [LayoutGrid, History, ChartNoAxesCombined, Users][i];
               return (
                 <button
                   className={tab === i ? "active" : ""}
                   key={n}
-                  onClick={() => go(i)}
+                  onClick={() => {
+                    go(i);
+                    syncNow();
+                  }}
                 >
                   <Icon />
                   {n}
@@ -232,6 +284,17 @@ function Home({
             })}
           </nav>
           <div className="tools">
+            <button
+              className="bell"
+              aria-label="Notifications"
+              onClick={() => {
+                go(4);
+                syncNow();
+              }}
+            >
+              <Bell />
+              {notices.some((n) => !n.seen) && <i />}
+            </button>
             <button aria-label="Switch theme" onClick={toggle}>
               {dark ? <Sun /> : <Moon />}
             </button>
@@ -250,249 +313,289 @@ function Home({
         </div>
       </header>
       <main className="wrap">
-        {doctor && (
-          <section className="doctor row">
-            <b>Doctor view · Read only</b>
-            <select
-              aria-label="Assigned patient"
-              value={pid}
-              onChange={(e) => {
-                wait(true);
-                pick(+e.target.value);
-                setPage(1);
-              }}
-            >
-              {patients.map((p) => (
-                <option value={p.id} key={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </section>
-        )}
-        <div className="row heading">
-          <div>
-            <h1>
-              {tab === 0
-                ? doctor
-                  ? person?.name || "Patients"
-                  : "Glucose journal"
-                : tab === 1
-                  ? "Reading history"
-                  : "Glucose reports"}
-            </h1>
-            {tab === 0 && (
-              <DayPicker day={journal} today={user.today} select={selectDay} />
-            )}
-          </div>
-          {!doctor && (
-            <button
-              className="primary"
-              onClick={() =>
-                edit({ day, slot: tab === 0 && available >= 0 ? available : 0 })
-              }
-            >
-              <Plus />
-              Add reading
-            </button>
-          )}
-        </div>
-        {tab === 2 && (
-          <div className="row filters">
-            <div className="tabs">
-              {["daily", "mtd", "monthly"].map((p, i) => (
-                <button
-                  key={p}
-                  className={period === p ? "active" : ""}
-                  onClick={() => setPeriod(p)}
-                >
-                  {["Daily", "Month to date", "Previous month"][i]}
-                </button>
-              ))}
-            </div>
-            <input
-              aria-label="Report date"
-              type="date"
-              max={user.today}
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </div>
-        )}
-        {tab === 1 && (
-          <div className="filters">
-            <label>
-              From
-              <input
-                type="date"
-                value={from}
-                max={user.today}
-                onChange={(e) => {
-                  start(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </label>
-            <label>
-              To
-              <input
-                type="date"
-                value={to}
-                max={user.today}
-                onChange={(e) => {
-                  end(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </label>
-            <label>
-              Time slot
-              <select
-                value={slot}
-                onChange={(e) => {
-                  filter(e.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="">All slots</option>
-                {slots.map((s, i) => (
-                  <option value={i} key={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              onClick={() => {
-                start("");
-                end("");
-                filter("");
-                setPage(1);
-              }}
-            >
-              Clear
-            </button>
-            <a
-              className="outline"
-              download="sweety.csv"
-              href={"/api/export?" + history}
-            >
-              <Download />
-              CSV
-            </a>
-          </div>
-        )}
-        {error ? (
-          <p role="alert">{error}</p>
-        ) : loading ? (
-          <section className="loading">Loading readings…</section>
-        ) : !person ? (
-          <section>No patients assigned.</section>
-        ) : tab === 1 ? (
-          <>
-            {table(rows)}
-            <div className="row pages">
-              <small>{total} readings</small>
-              <div className="tools">
-                <button disabled={page === 1} onClick={() => setPage(page - 1)}>
-                  <ChevronLeft />
-                </button>
-                {page} / {Math.max(1, Math.ceil(total / 10))}
-                <button
-                  disabled={page * 10 >= total}
-                  onClick={() => setPage(page + 1)}
-                >
-                  <ChevronRight />
-                </button>
-              </div>
-            </div>
-          </>
-        ) : report && tab === 2 ? (
-          <>
-            <h3>
-              {fmt(report.start, true)}
-              {period !== "daily" ? " – " + fmt(report.end, true) : ""}
-            </h3>
-            <Stats r={report} />
-            {period !== "daily" && <Chart rows={trend} />}
-            {table(report.rows)}
-          </>
+        {syncError && <p role="alert">{syncError}</p>}
+        {tab === 3 ? (
+          <Connections
+            doctor={doctor}
+            user={user}
+            links={links}
+            refresh={syncNow}
+            view={(id) => {
+              wait(true);
+              pick(id);
+              go(0);
+            }}
+          />
+        ) : tab === 4 ? (
+          <Inbox notices={notices} refresh={syncNow} />
         ) : (
-          report && (
-            <>
-              <div className="grid">
-                <section className="summary">
-                  <div className="readingSummary">
-                    <div className="latest">
-                      <small>Latest reading</small>
-                      <strong>
-                        {latest?.value ?? "—"} <em>mg/dl</em>
-                      </strong>
-                      <div>
-                        {latest ? slots[latest.slot] : "No entries yet"}
-                      </div>
-                    </div>
-                    {latest && (
-                      <SlotWeek day={journal} slot={latest.slot} rows={trend} />
-                    )}
-                  </div>
-                  <div className="numbers">
-                    {["Average", "Lowest", "Highest"].map((label, i) => (
-                      <div key={label}>
-                        <small>{label}</small>
-                        <b>
-                          {[report.avg?.toFixed(1), report.low, report.high][
-                            i
-                          ] ?? "—"}
-                        </b>{" "}
-                        <em>mg/dl</em>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-                <section className="slots">
-                  <div className="row">
-                    <h2>
-                      {journal === user.today
-                        ? "Today’s readings"
-                        : fmt(journal)}
-                    </h2>
-                    <small>{report.count} of 4</small>
-                  </div>
-                  {slots.map((s, i) => {
-                    const r = report.rows.find((a) => a.slot === i),
-                      Icon = icons[i];
-                    return (
-                      <button
-                        disabled={doctor}
-                        className="slot"
-                        key={s}
-                        onClick={() => edit(r || { slot: i, day: journal })}
-                      >
-                        <i>
-                          <Icon />
-                        </i>
-                        {s}
-                        {r ? (
-                          <strong>
-                            {r.value} <em>mg/dl</em>
-                          </strong>
-                        ) : doctor ? (
-                          <span>—</span>
-                        ) : (
-                          <span>
-                            <Plus />
-                            Add
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </section>
+          <>
+            {doctor && patients.length > 0 && (
+              <section className="doctor row">
+                <b>Doctor view · Read only</b>
+                <select
+                  aria-label="Assigned patient"
+                  value={pid}
+                  onChange={(e) => {
+                    wait(true);
+                    pick(+e.target.value);
+                    setPage(1);
+                  }}
+                >
+                  {patients.map((p) => (
+                    <option value={p.id} key={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </section>
+            )}
+            <div className="row heading">
+              <div>
+                <h1>
+                  {tab === 0
+                    ? doctor
+                      ? person?.name || "Patients"
+                      : "Glucose journal"
+                    : tab === 1
+                      ? "Reading history"
+                      : "Glucose reports"}
+                </h1>
+                {tab === 0 && (
+                  <DayPicker
+                    day={journal}
+                    today={user.today}
+                    select={selectDay}
+                  />
+                )}
               </div>
-              <Chart key={journal} rows={trend} end={journal} />
-            </>
-          )
+              {!doctor && (
+                <button
+                  className="primary"
+                  onClick={() =>
+                    edit({
+                      day,
+                      slot: tab === 0 && available >= 0 ? available : 0,
+                    })
+                  }
+                >
+                  <Plus />
+                  Add reading
+                </button>
+              )}
+            </div>
+            {tab === 2 && (
+              <div className="row filters">
+                <div className="tabs">
+                  {["daily", "mtd", "monthly"].map((p, i) => (
+                    <button
+                      key={p}
+                      className={period === p ? "active" : ""}
+                      onClick={() => setPeriod(p)}
+                    >
+                      {["Daily", "Month to date", "Previous month"][i]}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  aria-label="Report date"
+                  type="date"
+                  max={user.today}
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                />
+              </div>
+            )}
+            {tab === 1 && (
+              <div className="filters">
+                <label>
+                  From
+                  <input
+                    type="date"
+                    value={from}
+                    max={user.today}
+                    onChange={(e) => {
+                      start(e.target.value);
+                      setPage(1);
+                    }}
+                  />
+                </label>
+                <label>
+                  To
+                  <input
+                    type="date"
+                    value={to}
+                    max={user.today}
+                    onChange={(e) => {
+                      end(e.target.value);
+                      setPage(1);
+                    }}
+                  />
+                </label>
+                <label>
+                  Time slot
+                  <select
+                    value={slot}
+                    onChange={(e) => {
+                      filter(e.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">All slots</option>
+                    {slots.map((s, i) => (
+                      <option value={i} key={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  onClick={() => {
+                    start("");
+                    end("");
+                    filter("");
+                    setPage(1);
+                  }}
+                >
+                  Clear
+                </button>
+                <a
+                  className="outline"
+                  download="sweety.csv"
+                  href={"/api/export?" + history}
+                >
+                  <Download />
+                  CSV
+                </a>
+              </div>
+            )}
+            {error ? (
+              <p role="alert">{error}</p>
+            ) : loading ? (
+              <section className="loading">Loading readings…</section>
+            ) : !person ? (
+              <section>
+                No patients connected yet.
+                <button className="outline" onClick={() => go(3)}>
+                  View doctor ID and requests
+                </button>
+              </section>
+            ) : tab === 1 ? (
+              <>
+                {table(rows)}
+                <div className="row pages">
+                  <small>{total} readings</small>
+                  <div className="tools">
+                    <button
+                      disabled={page === 1}
+                      onClick={() => setPage(page - 1)}
+                    >
+                      <ChevronLeft />
+                    </button>
+                    {page} / {Math.max(1, Math.ceil(total / 10))}
+                    <button
+                      disabled={page * 10 >= total}
+                      onClick={() => setPage(page + 1)}
+                    >
+                      <ChevronRight />
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : report && tab === 2 ? (
+              <>
+                <h3>
+                  {fmt(report.start, true)}
+                  {period !== "daily" ? " – " + fmt(report.end, true) : ""}
+                </h3>
+                <Stats r={report} />
+                {period !== "daily" && <Chart rows={trend} />}
+                {table(report.rows)}
+              </>
+            ) : (
+              report && (
+                <>
+                  <div className="grid">
+                    <section className="summary">
+                      <div className="readingSummary">
+                        <div className="latest">
+                          <small>Latest reading</small>
+                          <strong>
+                            {latest?.value ?? "—"} <em>mg/dl</em>
+                          </strong>
+                          <div>
+                            {latest ? slots[latest.slot] : "No entries yet"}
+                          </div>
+                        </div>
+                        {latest && (
+                          <SlotWeek
+                            day={journal}
+                            slot={latest.slot}
+                            rows={trend}
+                          />
+                        )}
+                      </div>
+                      <div className="numbers">
+                        {["Average", "Lowest", "Highest"].map((label, i) => (
+                          <div key={label}>
+                            <small>{label}</small>
+                            <b>
+                              {[
+                                report.avg?.toFixed(1),
+                                report.low,
+                                report.high,
+                              ][i] ?? "—"}
+                            </b>{" "}
+                            <em>mg/dl</em>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                    <section className="slots">
+                      <div className="row">
+                        <h2>
+                          {journal === user.today
+                            ? "Today’s readings"
+                            : fmt(journal)}
+                        </h2>
+                        <small>{report.count} of 4</small>
+                      </div>
+                      {slots.map((s, i) => {
+                        const r = report.rows.find((a) => a.slot === i),
+                          Icon = icons[i];
+                        return (
+                          <button
+                            disabled={doctor}
+                            className="slot"
+                            key={s}
+                            onClick={() => edit(r || { slot: i, day: journal })}
+                          >
+                            <i>
+                              <Icon />
+                            </i>
+                            {s}
+                            {r ? (
+                              <strong>
+                                {r.value} <em>mg/dl</em>
+                              </strong>
+                            ) : doctor ? (
+                              <span>—</span>
+                            ) : (
+                              <span>
+                                <Plus />
+                                Add
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </section>
+                  </div>
+                  <Chart key={journal} rows={trend} end={journal} />
+                </>
+              )
+            )}
+          </>
         )}
       </main>
       <dialog ref={modal} onCancel={close}>
@@ -546,6 +649,14 @@ function Home({
               </div>
               <p>
                 {user.email} · {user.role}
+                {doctor && (
+                  <>
+                    <br />
+                    {user.specialty} · {user.clinic}
+                    <br />
+                    Doctor ID {user.code}
+                  </>
+                )}
               </p>
               <button
                 className="outline"
