@@ -97,9 +97,7 @@ it("isolates accounts, limits doctors and revokes sessions", async () => {
     .put("/readings/" + key)
     .send(sample)
     .expect(404);
-  await db.query(
-    "UPDATE users SET role='doctor', review='approved' WHERE id=2",
-  );
+  await db.query("UPDATE users SET role='doctor', code='DOC-12345' WHERE id=2");
   await b.get("/reports?patient=1&date=2024-12-31&period=daily").expect(403);
   await db.query("INSERT INTO assignments(doctor_id,patient_id) VALUES(2,1)");
   await b.get("/reports?patient=1&date=2024-12-31&period=daily").expect(200);
@@ -119,9 +117,8 @@ it("isolates accounts, limits doctors and revokes sessions", async () => {
     .expect(401);
   await b.post("/login").send(login).expect(200);
 });
-it("requires approval, explicit acceptance and active consent for every read", async () => {
-  const key = "review-test";
-  const app = api(db.query, undefined, key);
+it("assigns an ID directly and requires explicit acceptance and active consent for every read", async () => {
+  const app = api(db.query);
   const doc = request.agent(app),
     patient = request.agent(app),
     other = request.agent(app);
@@ -132,7 +129,7 @@ it("requires approval, explicit acceptance and active consent for every read", a
     registration: "FAKE-345",
     specialty: "Endocrinology",
     clinic: "Test clinic",
-    review: "approved",
+
     code: "DOC-11111",
   };
   await doc.post("/register").send(doctor).expect(200);
@@ -146,15 +143,12 @@ it("requires approval, explicit acceptance and active consent for every read", a
     .expect(200);
   const p = (await patient.get("/me")).body.id;
   const d = (await doc.get("/me")).body;
-  expect(d.review).toBe("pending");
-  expect(d.code).toBeNull();
-  await doc.get("/patients").expect(403);
-  await doc.post("/review").send({ action: "approved", id: d.id }).expect(403);
-  await request(app)
-    .post("/review")
-    .send({ key, action: "approved", id: d.id })
-    .expect(200);
-  const code = (await doc.get("/me")).body.code;
+  const code = d.code;
+  expect(code).not.toBe(doctor.code);
+  expect((await doc.get("/patients").expect(200)).body).toEqual([]);
+  await doc.post("/logout").send({}).expect(200);
+  await doc.post("/login").send(doctor).expect(200);
+  expect((await doc.get("/me")).body.code).toBe(code);
   expect(code).toMatch(/^DOC-/);
   await patient.post("/find-doctor").send({ code }).expect(200);
   await patient.post("/readings").send(sample).expect(201);
@@ -199,3 +193,28 @@ it("requires approval, explicit acceptance and active consent for every read", a
   for (const path of paths) await doc.get(path).expect(403);
   expect((await doc.get("/patients")).body).toHaveLength(0);
 });
+it("upgrades a pending v4 doctor once and keeps the same session and ID", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { PGlite } = await import("@electric-sql/pglite");
+  const old = new PGlite();
+  try {
+    const sql = readFileSync("server/schema.sql", "utf8");
+    await old.exec(sql);
+    await old.exec(
+      "ALTER TABLE users ADD COLUMN review text; INSERT INTO users (name,email,password_hash,role,review) VALUES ('Example','old@example.org','hash','doctor','pending'); INSERT INTO sessions VALUES ('digest',1,now()+interval '1 day')",
+    );
+    const lookup = async () =>
+      (
+        await old.query<{ code: string }>(
+          "SELECT code FROM users JOIN sessions ON user_id=id WHERE digest='digest'",
+        )
+      ).rows[0].code;
+    await old.exec(sql);
+    const code = await lookup();
+    expect(code).toMatch(/^DOC-[A-F0-9]{10}$/);
+    await old.exec(sql);
+    expect(await lookup()).toBe(code);
+  } finally {
+    await old.close();
+  }
+}, 30000);

@@ -35,22 +35,9 @@ async function signup(p, role) {
 }
 try {
   const d = await start(1200),
-    p = await start(390),
-    r = await start(900);
+    p = await start(390);
   await signup(d, "doctor");
-  await d.getByText("Awaiting doctor approval").waitFor();
-  await click(r, "Doctor application review");
-  await r.getByLabel("Reviewer key").fill(process.env.REVIEWER_KEY);
-  await click(r, "View applications");
-  await r
-    .locator("section")
-    .filter({ hasText: "doctor" + tag + "@example.org" })
-    .getByText("Approve", { exact: true })
-    .click();
-  await r
-    .getByText("doctor" + tag + "@example.org", { exact: false })
-    .waitFor({ state: "hidden" });
-  await click(d, "Check status");
+  await d.locator("h2").filter({ hasText: /DOC-/ }).waitFor();
   await click(d, "My patients");
   const code = await d.locator("h2").filter({ hasText: /DOC-/ }).innerText();
   await signup(p, "patient");

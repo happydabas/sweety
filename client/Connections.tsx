@@ -8,7 +8,6 @@ export type Profile = {
   clinic?: string;
   specialty?: string;
   registration?: string;
-  review?: string;
 };
 export type Link = Profile & { status: string };
 export type Notice = {
@@ -17,124 +16,6 @@ export type Notice = {
   message: string;
   created_at: string;
 };
-export function Review({ back }: { back: () => void }) {
-  const [key, set] = useState(""),
-    [profiles, list] = useState<Profile[]>(),
-    [error, warn] = useState("");
-  async function submit(action?: string, id?: number) {
-    try {
-      warn("");
-      list(await api("review", { key, action, id }));
-    } catch (e: any) {
-      warn(e.message);
-    }
-  }
-  return (
-    <main className="wrap care">
-      <div className="row">
-        <h1>Doctor review</h1>
-        <button onClick={back}>Back to sign in</button>
-      </div>
-      <section>
-        <h2>Local assessment demo</h2>
-        <p>
-          Only approve fictional test profiles. This step does not check a
-          medical register.
-        </p>
-        {!profiles ? (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              submit();
-            }}
-          >
-            <label>
-              Reviewer key
-              <input
-                type="password"
-                value={key}
-                onChange={(e) => set(e.target.value)}
-                required
-              />
-            </label>
-            <button className="primary">View applications</button>
-          </form>
-        ) : (
-          <button className="outline" onClick={() => submit()}>
-            Refresh applications
-          </button>
-        )}
-        {error && <p role="alert">{error}</p>}
-      </section>
-      {profiles?.length === 0 && <section>No pending applications.</section>}
-      {profiles?.map((p) => (
-        <section key={p.id}>
-          <h2>{p.name}</h2>
-          <p>
-            {p.email} · Registration {p.registration}
-          </p>
-          <p>
-            {p.specialty} · {p.clinic}
-          </p>
-          <div className="actions">
-            <button
-              className="primary"
-              onClick={() => submit("approved", p.id)}
-            >
-              Approve
-            </button>
-            <button
-              className="outline"
-              onClick={() => submit("rejected", p.id)}
-            >
-              Reject
-            </button>
-          </div>
-        </section>
-      ))}
-    </main>
-  );
-}
-export function Pending({
-  user,
-  logout,
-}: {
-  user: Profile;
-  logout: () => void;
-}) {
-  return (
-    <main className="auth">
-      <section>
-        <h2>
-          {user.review === "pending"
-            ? "Awaiting doctor approval"
-            : "Application declined"}
-        </h2>
-        <p>
-          {user.name} · {user.specialty} · {user.clinic}
-        </p>
-        <p>
-          {user.review === "pending"
-            ? "Once the reviewer approves your application, your doctor ID will appear under My patients."
-            : "Contact the demo operator to review your application."}
-        </p>
-        <div className="actions">
-          <button className="primary" onClick={() => location.reload()}>
-            Check status
-          </button>
-          <button
-            onClick={async () => {
-              await api("logout", {});
-              logout();
-            }}
-          >
-            Sign out
-          </button>
-        </div>
-      </section>
-    </main>
-  );
-}
 export function Inbox({
   notices,
   refresh,

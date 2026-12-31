@@ -1,4 +1,4 @@
-import { connections, reviewRoutes } from "./connections";
+import { connections } from "./connections";
 import express, { type ErrorRequestHandler } from "express";
 import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
@@ -21,7 +21,7 @@ const cookie = {
   secure: process.env.SECURE_COOKIE === "true",
   path: "/",
 };
-export function api(q: Query, cache?: Redis, reviewKey?: string) {
+export function api(q: Query, cache?: Redis) {
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json({ limit: "12kb" }));
@@ -34,7 +34,7 @@ export function api(q: Query, cache?: Redis, reviewKey?: string) {
     );
     next();
   });
-  app.use(reviewRoutes(q, reviewKey));
+
   app.get("/health", async (_, res) => {
     await q("SELECT 1");
     res.json({ ok: true });
@@ -69,13 +69,13 @@ export function api(q: Query, cache?: Redis, reviewKey?: string) {
               .parse(req.body)
           : null;
       [user] = await q(
-        "INSERT INTO users(name,email,password_hash,role,review,registration,specialty,clinic) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING id",
+        "INSERT INTO users(name,email,password_hash,role,code,registration,specialty,clinic) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING id",
         [
           name,
           email,
           await bcrypt.hash(password, 10),
           role,
-          info ? "pending" : null,
+          info ? "DOC-" + randomBytes(5).toString("hex").toUpperCase() : null,
           info?.registration ?? null,
           info?.specialty ?? null,
           info?.clinic ?? null,
@@ -106,10 +106,12 @@ export function api(q: Query, cache?: Redis, reviewKey?: string) {
   });
   app.use(async (req, res, next) => {
     const [user] = await q(
-      "SELECT id,name,email,role,review,code,clinic,specialty,registration FROM users JOIN sessions ON user_id=id WHERE digest=$1 AND expires>now()",
+      "SELECT id,name,email,role,code,clinic,specialty,registration FROM users JOIN sessions ON user_id=id WHERE digest=$1 AND expires>now()",
       [res.locals.digest],
     );
     if (!user) return res.status(401).json({ error: "Please sign in." });
+    if (user.role === "doctor" && !user.code)
+      return res.status(403).json({ error: "Inactive account." });
     res.locals.user = user;
     next();
   });

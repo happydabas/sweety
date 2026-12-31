@@ -50,10 +50,9 @@ export async function api(
 export function Brand() {
   return <strong className="brand">Sweety</strong>;
 }
-import { Review } from "./Connections";
+
 export function Login({ done }: { done: () => void }) {
-  const [review, reviewMode] = useState(false),
-    [role, choose] = useState("patient");
+  const [role, choose] = useState("patient");
   const [register, set] = useState(false),
     [show, toggle] = useState(false),
     [err, error] = useState(""),
@@ -70,7 +69,7 @@ export function Login({ done }: { done: () => void }) {
       wait(false);
     }
   }
-  if (review) return <Review back={() => reviewMode(false)} />;
+
   return (
     <main className="auth">
       <section>
@@ -114,7 +113,10 @@ export function Login({ done }: { done: () => void }) {
                 Hospital or clinic
                 <input required name="clinic" maxLength={120} />
               </label>
-              <small>Doctor access requires manual approval.</small>
+              <small>
+                You’ll get a doctor ID when you sign up. Patients choose whether
+                to share their readings.
+              </small>
             </>
           )}
           {register && (
@@ -185,9 +187,6 @@ export function Login({ done }: { done: () => void }) {
             </button>
           ))}
         </div>
-        <button className="review" onClick={() => reviewMode(true)}>
-          Doctor application review
-        </button>
       </section>
     </main>
   );

@@ -37,7 +37,6 @@ import { DayPicker, SlotWeek } from "./Journal";
 import "./style.css";
 import {
   Connections,
-  Pending,
   Inbox,
   type Link,
   type Notice,
@@ -60,19 +59,15 @@ function App() {
       {user === undefined ? (
         <p>Loading…</p>
       ) : user ? (
-        user.role === "doctor" && user.review !== "approved" ? (
-          <Pending user={user} logout={() => set(null)} />
-        ) : (
-          <Home
-            user={user}
-            logout={() => set(null)}
-            toggle={() => {
-              localStorage.theme = dark ? "light" : "dark";
-              theme(!dark);
-            }}
-            dark={dark}
-          />
-        )
+        <Home
+          user={user}
+          logout={() => set(null)}
+          toggle={() => {
+            localStorage.theme = dark ? "light" : "dark";
+            theme(!dark);
+          }}
+          dark={dark}
+        />
       ) : (
         <Login done={load} />
       )}
@@ -475,7 +470,12 @@ function Home({
               <section className="loading">Loading readings…</section>
             ) : !person ? (
               <section>
-                No patients connected yet.
+                <small>Your doctor ID</small>
+                <h2>{user.code}</h2>
+                <p>
+                  Share this ID with a patient. Their request will appear under
+                  My patients.
+                </p>
                 <button className="outline" onClick={() => go(3)}>
                   View doctor ID and requests
                 </button>

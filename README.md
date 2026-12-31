@@ -23,13 +23,13 @@ Open http://127.0.0.1:3000 and choose **Patient demo** or **Doctor demo**. The f
 | Doctor | doctor@sweety.test | SweetyDemo42 |
 | Second patient | isha@sweety.test | SweetyDemo42 |
 
-The demo command seeds an empty database once. On later days run `npm run seed` with the server stopped to fill missing sample slots again. This can restore deleted demo readings. The doctor is assigned to both demo patients. New patients start without connections. New doctors start with no access and require manual review.
+The demo command seeds an empty database once. On later days run `npm run seed` with the server stopped to fill missing sample slots again. This can restore deleted demo readings. The doctor is assigned to both demo patients. New patients start without connections. Doctors receive a unique ID immediately and start with no patient access.
 
 ## Connect a patient and doctor
 
 Use fictional details only. Anyone with access to the local demo can sign in to the shared sample accounts. Use separate browser profiles or an incognito window for different roles.
 
-1. Register a patient. In **My doctors** enter **DOC-10482** for the pre-approved demo doctor. Select **Find doctor**, check the clinic and name, then **Send request**.
+1. Register a patient. In **My doctors** enter **DOC-10482** for the demo doctor. Select **Find doctor**, check the clinic and name, then **Send request**.
 2. Open **Doctor demo** in the other browser. Under **My patients** accept or reject the request. Only the patient's name is shown before acceptance. After acceptance, **View journal** opens the patient's readings. The doctor can read and export all previous and future entries. Only the patient can edit them.
 3. Open the bell for in-app notifications and mark them read. The app checks for changes every five seconds and on window focus. Patients can cancel a pending request, or select **Disconnect** and **Stop sharing** to revoke access. New API requests are blocked immediately. The open dashboard updates on the next check. Existing downloads cannot be recalled.
 
@@ -37,11 +37,11 @@ Use fictional details only. Anyone with access to the local demo can sign in to 
 
 ### Register your own doctor
 
-Choose **Create account** and choose **Doctor**. Enter a fictional registration number, specialization and clinic along with name, email and password. The account stays pending until the demo operator approves it.
+Choose **Create account** and choose **Doctor**. Enter a fictional registration number, specialization and clinic along with name, email and password. Registration signs you in immediately. Your ID appears on the empty dashboard and under **My patients**. Use it in place of DOC-10482 in step 1. Notifications cover patient requests, cancellations, decisions and disconnections.
 
-Open **Doctor application review** on the sign-in page in a separate browser profile. The local server prints a temporary reviewer key in its startup terminal when REVIEWER_KEY is unset. The operator can instead configure a private random REVIEWER_KEY in .env before startup. For Docker, see the app logs. Keep the key private. Review the submitted details and approve or reject the application. This is a demonstration of manual approval, with no medical registry integration. Rejected applications have no access.
+### Upgrading the local v4 demo
 
-In the doctor account select **Check status**, then **My patients** to see the assigned doctor ID. Use it in place of DOC-10482 in step 1. Notifications cover patient requests, cancellations, decisions and disconnections.
+Stop the old app before copying its entire data folder into the extracted v5 project alongside package.json. Keep the old folder as a backup. Use the same DATABASE_URL instead if you configured an external database. Start the new server using the commands above. Pending doctor profiles receive IDs during startup. Existing IDs and patient connections are preserved.
 
 ## Full stack with Docker Compose
 
@@ -59,7 +59,7 @@ Open the same URL. Compose starts PostgreSQL 17, Redis 7 and the Node applicatio
 4. Run `npm test` for Vitest, Supertest and React Testing Library. The API tests run in an isolated in-memory database, even when DATABASE_URL is set.
 5. Optional browser check on a **fresh disposable demo** with today's first three slots filled. Set CHROME_PATH to your local Chrome or Chromium executable and run `node tests/browser.mjs` against the running app on port 3000. It edits sample data and replaces the screenshots. The initial 401 on /api/me is expected before login.
 
-6. To exercise the complete connection workflow, use a disposable local server configured with an explicit REVIEWER_KEY. With that same key and CHROME_PATH in the test environment run `node tests/connections.mjs`. This creates fictional accounts, reviews a doctor, verifies sharing and revocation across browser sessions, and captures the connection screenshots.
+6. To test direct registration and consent on a disposable server, set CHROME_PATH and run `node tests/connections.mjs`. It creates two fictional accounts, verifies access and revocation in separate browser sessions, and captures screenshots.
 
 ## Try these flows
 
@@ -78,4 +78,4 @@ Open the same URL. Compose starts PostgreSQL 17, Redis 7 and the Node applicatio
 
 ## Improvements with more time
 
-Add per-patient time zones, accessibility testing with screen readers and an audit trail for changes. Before using real data, remove demo access, add abuse controls and establish privacy, retention and deployment safeguards.
+Doctor details are self-reported. Verify professional credentials before any real-world use. Add per-patient time zones, accessibility testing with screen readers and an audit trail for changes. Before using real data, remove demo access, add abuse controls and establish privacy, retention and deployment safeguards.

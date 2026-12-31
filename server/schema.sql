@@ -26,10 +26,18 @@ FOR EACH ROW EXECUTE FUNCTION bump_revision();
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS registration text,
  ADD COLUMN IF NOT EXISTS specialty text, ADD COLUMN IF NOT EXISTS clinic text,
- ADD COLUMN IF NOT EXISTS review text CHECK(review IN ('pending','approved','rejected')),
  ADD COLUMN IF NOT EXISTS code text UNIQUE;
-UPDATE users SET review='approved',code='DOC-10482',registration='DEMO-001',specialty='Endocrinology',clinic='Sweety Demo Clinic'
- WHERE role='doctor' AND email='doctor@sweety.test' AND review IS NULL;
+UPDATE users SET code='DOC-10482',registration='DEMO-001',specialty='Endocrinology',clinic='Sweety Demo Clinic'
+ WHERE role='doctor' AND email='doctor@sweety.test' AND code IS NULL;
+-- Upgrade pending v4 profiles once, preserving existing IDs and past rejections.
+DO $$
+BEGIN
+ IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema()
+            AND table_name='users' AND column_name='review') THEN
+  UPDATE users SET code='DOC-'||upper(left(replace(gen_random_uuid()::text,'-',''),10)),review=NULL
+   WHERE role='doctor' AND review='pending' AND code IS NULL;
+ END IF;
+END $$;
 ALTER TABLE assignments ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'connected'
  CHECK(status IN ('pending','connected','rejected','cancelled','disconnected')),
  ADD COLUMN IF NOT EXISTS changed_at timestamptz NOT NULL DEFAULT now();
