@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import {
-  Droplet,
   Eye,
   EyeOff,
   X,
@@ -51,9 +50,24 @@ export async function api(
 export function Brand() {
   return (
     <strong className="brand">
-      <i>
-        <Droplet fill="white" size={22} />
-      </i>
+      <svg viewBox="0 0 42 44" aria-hidden="true">
+        <path
+          d="M9 29Q22 19 23 4Q23 18 32 27"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          fill="none"
+        />
+        <path fill="#538159" d="M23 7Q13 -3 2 5Q9 14 23 7Z" />
+        <circle cx="11" cy="32" r="10" fill="#dc5149" />
+        <circle cx="31" cy="29" r="10" fill="#b42e3b" />
+        <path
+          d="M5 31q0 -4 4 -5M25 28q0 -4 4 -5"
+          stroke="white"
+          strokeWidth="2"
+          strokeLinecap="round"
+          fill="none"
+        />
+      </svg>
       Sweety
     </strong>
   );

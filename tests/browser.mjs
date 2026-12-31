@@ -20,6 +20,26 @@ await p.screenshot({ path: "screenshots/overview.png", fullPage: true });
 await p.setViewportSize({ width: 390, height: 844 });
 await p.waitForTimeout(400);
 await p.screenshot({ path: "screenshots/mobile.png", fullPage: true });
+await click("7 days");
+await p
+  .locator("button[aria-pressed=true]")
+  .filter({ hasText: "7 days" })
+  .waitFor();
+await click("Previous day");
+await p.getByText("4 of 4").waitFor();
+await click("Next day");
+await p.getByText("3 of 4").waitFor();
+for (const width of [320, 420, 768, 820]) {
+  await p.setViewportSize({ width, height: 844 });
+  await p.waitForTimeout(160);
+  if (
+    await p.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    )
+  )
+    throw Error("Overflow at " + width);
+}
+await p.setViewportSize({ width: 390, height: 844 });
 await click("Add reading");
 await p.locator("[name=value]").fill("141");
 await click("Save reading");
@@ -34,7 +54,7 @@ await click("Delete");
 await click("Reports");
 await click("Previous month");
 await p.waitForSelector(".record");
-await p.waitForTimeout(400);
+await p.locator('[role="status"]').waitFor({ state: "hidden" });
 await p.screenshot({ path: "screenshots/report.png" });
 await click("Account");
 await click("Sign out");

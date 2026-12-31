@@ -6,7 +6,6 @@ import {
   History,
   ChartNoAxesCombined,
   Plus,
-  CalendarDays,
   Moon,
   Sun,
   LogOut,
@@ -16,7 +15,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Check,
-  ArrowRight,
 } from "lucide-react";
 import { slots } from "../shared/rules";
 import {
@@ -32,6 +30,8 @@ import {
 } from "./components";
 const Chart = React.lazy(() => import("./Chart"));
 import "@fontsource-variable/manrope";
+import "@fontsource-variable/source-serif-4";
+import { DayPicker, Hills } from "./Journal";
 import "./style.css";
 type Person = { id: number; name: string; email: string };
 type User = Person & { role: string; today: string };
@@ -106,7 +106,8 @@ function Home({
   if (to) history.set("to", to);
   if (slot) history.set("slot", slot);
   const range = tab === 0 ? "daily" : period;
-  const day = tab === 0 ? user.today : date;
+  const [journal, selectDay] = useState(user.today);
+  const day = tab === 0 ? journal : tab === 1 ? user.today : date;
   const close = () => {
     edit(undefined);
     confirm(undefined);
@@ -271,24 +272,18 @@ function Home({
         )}
         <div className="row heading">
           <div>
-            <small>
-              <CalendarDays />
-              {new Date(user.today + "T12:00:00").toLocaleDateString("en-GB", {
-                weekday: "long",
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-              })}
-            </small>
             <h1>
               {tab === 0
                 ? doctor
                   ? person?.name || "Patients"
-                  : "Hello, " + user.name.split(" ")[0] + "!"
+                  : "Glucose journal"
                 : tab === 1
                   ? "Reading history"
                   : "Glucose reports"}
             </h1>
+            {tab === 0 && (
+              <DayPicker day={journal} today={user.today} select={selectDay} />
+            )}
           </div>
           {!doctor && (
             <button
@@ -426,55 +421,40 @@ function Home({
           report && (
             <>
               <div className="grid">
-                <div>
-                  <section className="hero">
-                    <svg
-                      viewBox="0 0 680 184"
-                      preserveAspectRatio="none"
-                      aria-hidden="true"
-                    >
-                      {Array.from({ length: 31 }, (_, i) => (
-                        <path
-                          key={i}
-                          d={
-                            "M 80 240 Q 230 " +
-                            (175 - i * 4) +
-                            " 363 " +
-                            (126 + i * 3) +
-                            " T 720 " +
-                            (-130 + i * 9)
-                          }
-                        />
-                      ))}
-                    </svg>
-                    <div>
+                <section className="summary">
+                  <div className="landscape">
+                    <Hills />
+                    <div className="latest">
                       <small>Latest reading</small>
                       <strong>
                         {latest?.value ?? "—"} <em>mg/dl</em>
                       </strong>
-                      <span>
-                        {latest ? slots[latest.slot] : "No readings today"}
-                      </span>
-                    </div>
-                    <div
-                      className="ring"
-                      style={{
-                        background:
-                          "conic-gradient(#a4f5d4 " +
-                          report.count * 25 +
-                          "%,#ffffff35 0)",
-                      }}
-                    >
                       <div>
-                        <b>{report.count} / 4</b>Today
+                        {latest ? slots[latest.slot] : "No entries yet"}
                       </div>
                     </div>
-                  </section>
-                  <Stats r={report} />
-                </div>
+                  </div>
+                  <div className="numbers">
+                    {["Average", "Lowest", "Highest"].map((label, i) => (
+                      <div key={label}>
+                        <small>{label}</small>
+                        <b>
+                          {[report.avg?.toFixed(1), report.low, report.high][
+                            i
+                          ] ?? "—"}
+                        </b>{" "}
+                        <em>mg/dl</em>
+                      </div>
+                    ))}
+                  </div>
+                </section>
                 <section className="slots">
                   <div className="row">
-                    <h2>Today's readings</h2>
+                    <h2>
+                      {journal === user.today
+                        ? "Today’s readings"
+                        : fmt(journal)}
+                    </h2>
                     <small>{report.count} of 4</small>
                   </div>
                   {slots.map((s, i) => {
@@ -485,7 +465,7 @@ function Home({
                         disabled={doctor}
                         className="slot"
                         key={s}
-                        onClick={() => edit(r || { slot: i })}
+                        onClick={() => edit(r || { slot: i, day: journal })}
                       >
                         <i>
                           <Icon />
@@ -508,18 +488,7 @@ function Home({
                   })}
                 </section>
               </div>
-              <div className="row sub">
-                <h2>Last 14 days</h2>
-                <button
-                  onClick={() => {
-                    setPeriod("mtd");
-                    go(2);
-                  }}
-                >
-                  View reports <ArrowRight />
-                </button>
-              </div>
-              <Chart rows={trend} />
+              <Chart key={journal} rows={trend} end={journal} />
             </>
           )
         )}

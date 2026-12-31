@@ -52,7 +52,7 @@ Open the same URL. Compose starts PostgreSQL 17, Redis 7 and the Node applicatio
 
 - The Express API uses parameterized SQL through pg or the embedded adapter. An opaque session cookie maps to a hashed server-side token with a seven-day lifetime. Logout deletes the session. Passwords use bcrypt via bcryptjs.
 - Dates use APP_TIMEZONE (Asia/Kolkata by default). Refresh the page after midnight. Date-only entries use the slot order instead of a clock time. Values must be whole numbers from 40 to 600 mg/dl. Four possible slots and a unique user/day/slot key enforce the daily limit even for simultaneous writes.
-- Reports show count, low, high and mean to one decimal place. The chart plots daily means on dates with readings. It skips missing dates. The overview uses the last 14 days.
+- Reports show count, low, high and mean to one decimal place. The chart plots daily means on dates with readings. It skips missing dates. The journal shows a 7 or 14 day window ending on the selected date. Use the arrows beside the date to review previous days.
 - Each write bumps a patient revision in the same transaction. Redis keys include this revision, so old reports become inaccessible immediately and expire after ten minutes. At 9 pm in the configured time zone BullMQ logs a reminder for each patient with fewer than four entries. No messages are sent.
 - Main endpoints under /api include POST register, login and logout, GET me and patients, GET/POST readings, PUT/DELETE readings/:id, GET export and GET reports. History accepts page, limit, from, to and slot. Reports take date and period (daily, mtd, monthly or trend). Doctors supply the assigned patient ID as the patient query parameter.
 

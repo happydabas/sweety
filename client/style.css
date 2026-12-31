@@ -2,13 +2,13 @@
   box-sizing: border-box;
 }
 .app {
-  --bg: #f4f8f8;
+  --bg: #faf9f5;
   --card: white;
-  --ink: #132f39;
-  --dim: #627781;
-  --green: #007962;
-  --mint: #e0f6ef;
-  --line: #e1eaeb;
+  --ink: #21292b;
+  --dim: #646964;
+  --accent: #a63339;
+  --wash: #fae9e5;
+  --line: #e4e2db;
   min-height: 100vh;
   background: var(--bg);
   color: var(--ink);
@@ -23,8 +23,8 @@
   --card: #15282e;
   --ink: #ecfaf7;
   --dim: #adc2c2;
-  --green: #68dfc2;
-  --mint: #1e453f;
+  --accent: #ffada9;
+  --wash: #492d32;
   --line: #2a4047;
 }
 .wrap {
@@ -47,15 +47,13 @@ small,
 .record,
 button,
 a,
-.hero,
 [role="status"] {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 header .wrap,
-.row,
-.hero {
+.row {
   justify-content: space-between;
 }
 header .wrap {
@@ -102,8 +100,8 @@ button:hover,
 a:hover,
 .active,
 .avatar {
-  background: var(--mint);
-  color: var(--green);
+  background: var(--wash);
+  color: var(--accent);
 }
 button:disabled {
   cursor: default;
@@ -157,13 +155,13 @@ small svg {
 }
 .primary {
   padding: 14px 21px;
-  background: #00846c;
+  background: #ac343b;
   color: white;
   box-shadow: 0 4px 10px #00776217;
 }
 .primary:hover {
   color: white;
-  background: #006452;
+  background: #882432;
   transform: translateY(-1px);
 }
 .outline,
@@ -189,63 +187,6 @@ dialog {
   padding: 24px;
   box-shadow: 0 3px 9px #12333804;
 }
-.hero {
-  background: linear-gradient(115deg, #005b54, #00937a);
-  height: 190px;
-  color: white;
-  position: relative;
-  overflow: hidden;
-  padding: 30px 36px;
-  border: 0;
-}
-.hero svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  fill: none;
-  stroke: #86f1ca47;
-  stroke-width: 1;
-}
-.hero div {
-  position: relative;
-}
-.hero strong {
-  display: block;
-  font-size: 53px;
-  letter-spacing: -2px;
-}
-.hero small,
-.hero em {
-  color: #cbf8ed;
-  letter-spacing: 0;
-  font-size: 15px;
-}
-.hero span {
-  font-size: 14px;
-}
-.ring,
-.ring div {
-  border-radius: 50%;
-  display: grid;
-  place-content: center;
-  text-align: center;
-}
-.ring {
-  width: 120px;
-  height: 120px;
-}
-.ring div {
-  width: 110px;
-  height: 110px;
-  background: #078672;
-  font-size: 13px;
-  color: #d3fff6;
-}
-.ring b {
-  font-size: 25px;
-  color: white;
-}
 .stats {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -268,7 +209,7 @@ dialog {
 .stats svg,
 .sub button,
 .switch {
-  color: var(--green);
+  color: var(--accent);
 }
 em {
   font-size: 12px;
@@ -280,8 +221,8 @@ em {
 }
 .slots small,
 .slot span {
-  color: var(--green);
-  background: var(--mint);
+  color: var(--accent);
+  background: var(--wash);
   padding: 5px 10px;
   border-radius: 20px;
   font-size: 12px;
@@ -382,7 +323,7 @@ select {
 }
 input:focus,
 select:focus {
-  outline: 2px solid var(--green);
+  outline: 2px solid var(--accent);
 }
 .table {
   margin-top: 18px;
@@ -421,7 +362,7 @@ select:focus {
   min-height: 94vh;
   display: grid;
   place-items: center;
-  background: radial-gradient(ellipse at top, var(--mint), transparent 62%);
+  background: radial-gradient(ellipse at top, var(--wash), transparent 62%);
 }
 .auth section,
 dialog {
@@ -510,9 +451,7 @@ dialog::backdrop {
     font-size: 13px;
     gap: 6px;
   }
-  .hero {
-    padding: 22px;
-  }
+
   .stats small {
     gap: 3px;
   }
@@ -556,20 +495,7 @@ dialog::backdrop {
     flex-shrink: 0;
     gap: 5px;
   }
-  .hero {
-    height: 156px;
-  }
-  .hero strong {
-    font-size: 43px;
-  }
-  .ring {
-    width: 98px;
-    height: 98px;
-  }
-  .ring div {
-    width: 90px;
-    height: 90px;
-  }
+
   .stats {
     margin-top: 12px;
     padding: 15px 0;
@@ -678,10 +604,422 @@ dialog::backdrop {
   .stats small {
     font-size: 10px;
   }
-  .hero {
-    padding: 16px;
+}
+.app {
+  --plot: #326f66;
+  --serif: "Source Serif 4 Variable", Georgia, serif;
+  font-variant-numeric: tabular-nums;
+}
+.dark {
+  --plot: #8ad4bc;
+}
+header {
+  background: var(--bg);
+}
+header .wrap {
+  height: 76px;
+}
+.brand {
+  font: 700 33px var(--serif);
+  letter-spacing: -2px;
+  gap: 7px;
+}
+.brand svg {
+  width: 36px;
+  height: 40px;
+}
+nav {
+  height: 100%;
+  gap: 32px;
+}
+nav button,
+nav button:hover,
+nav button.active {
+  height: 100%;
+  background: none;
+  border-radius: 0;
+  padding: 0 3px;
+  border-bottom: 2px solid transparent;
+}
+nav button.active {
+  color: var(--ink);
+  border-color: var(--accent);
+}
+nav button svg {
+  display: none;
+}
+.avatar {
+  background: #ebe2cf;
+  color: #503d2d;
+}
+h1,
+h2,
+.latest strong,
+.numbers b {
+  font-family: var(--serif);
+  font-weight: 550;
+  letter-spacing: -0.04em;
+}
+h1 {
+  font-size: 43px;
+  line-height: 1.1;
+  margin: 0;
+}
+h2 {
+  font-size: 24px;
+}
+.heading {
+  margin: 35px 0 22px;
+}
+.dayPicker {
+  display: flex;
+  align-items: center;
+  margin: 7px 0 0 -7px;
+}
+.dayPicker button {
+  color: var(--dim);
+  padding: 6px;
+}
+.dayPicker label {
+  font-size: 14px;
+  color: var(--dim);
+  position: relative;
+  cursor: pointer;
+}
+.dayPicker input {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  padding: 0;
+}
+.dayPicker input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.dayPicker label:focus-within {
+  outline: 2px solid var(--accent);
+}
+.primary {
+  border-radius: 9px;
+  box-shadow: none;
+}
+.grid {
+  grid-template-columns: 1.45fr 1fr;
+  gap: 26px;
+}
+section,
+.stats,
+dialog {
+  border-radius: 15px;
+  box-shadow: none;
+}
+.summary {
+  padding: 0;
+  overflow: hidden;
+}
+.landscape {
+  height: 226px;
+  position: relative;
+  background: #f8ecd7;
+  color: #202e33;
+}
+.hills {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.latest {
+  position: relative;
+  padding: 31px 34px;
+  font-size: 15px;
+}
+.latest small,
+.latest em {
+  color: #38494b;
+  font-size: 15px;
+}
+.latest strong {
+  display: block;
+  line-height: 1.26;
+  font-size: 78px;
+  font-weight: 500;
+}
+.latest strong em {
+  font: 600 17px "Manrope Variable";
+  letter-spacing: 0;
+  margin-left: -6px;
+}
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 23px 0;
+}
+.numbers div {
+  padding-left: 32px;
+  border-right: 1px solid var(--line);
+}
+.numbers div:last-child {
+  border: 0;
+}
+.numbers b {
+  font-size: 29px;
+  letter-spacing: -0.03em;
+  font-weight: 550;
+}
+.slots {
+  padding: 24px 26px 10px;
+}
+.slots small {
+  padding: 0;
+  background: none;
+  color: var(--dim);
+  font-size: 14px;
+}
+.slot {
+  font-size: 15px;
+  font-weight: 650;
+  gap: 14px;
+}
+.slot:hover {
+  background: var(--bg);
+  color: var(--ink);
+}
+.slot i,
+.slot:nth-of-type(n) i {
+  border-radius: 50%;
+  background: none;
+  width: 30px;
+  color: var(--dim);
+}
+.slot i svg {
+  stroke-width: 1.6;
+  width: 24px;
+  height: 24px;
+}
+.slot strong {
+  font-size: 18px;
+  font-weight: 750;
+}
+.slot em {
+  margin-left: 2px;
+}
+.slot span {
+  border-radius: 7px;
+}
+.chart {
+  margin-top: 25px;
+  padding: 24px 29px 22px;
+}
+.chart small {
+  margin: 5px 0 12px;
+}
+.chart u {
+  background: var(--plot);
+}
+.period {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.period button {
+  font-size: 13px;
+  padding: 8px 15px;
+  border-radius: 0;
+}
+.period button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.auth {
+  background: var(--bg);
+}
+.auth section {
+  box-shadow: 0 12px 50px #613d1910;
+}
+.auth h1 {
+  font-size: 32px;
+}
+@media (max-width: 1020px) {
+  .grid {
+    gap: 14px;
+    grid-template-columns: 1.25fr 1fr;
   }
-  .hero strong {
-    font-size: 37px;
+  .numbers div {
+    padding-left: 16px;
+  }
+  .slots {
+    padding: 19px 17px 8px;
+  }
+  .slot {
+    gap: 8px;
+    font-size: 14px;
+  }
+  .latest {
+    padding-left: 20px;
+  }
+  .hills {
+    width: 100%;
+    height: auto;
+    top: auto;
+  }
+  .landscape {
+    height: 202px;
+  }
+}
+@media (max-width: 790px) {
+  header .wrap {
+    height: auto;
+    padding: 10px 0 0;
+  }
+  nav {
+    height: 43px;
+    justify-content: space-around;
+    gap: 6px;
+  }
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .brand {
+    font-size: 28px;
+  }
+  .brand svg {
+    width: 29px;
+    height: 33px;
+  }
+  .heading {
+    margin: 22px 0 16px;
+    position: relative;
+    align-items: start;
+  }
+  .heading .primary {
+    margin-top: 2px;
+    padding: 10px 12px;
+  }
+  .dayPicker {
+    margin: 6px 0 0 -6px;
+  }
+  .dayPicker label {
+    font-size: 13px;
+  }
+  h1 {
+    font-size: 30px;
+  }
+  h2 {
+    font-size: 21px;
+  }
+  .landscape {
+    height: clamp(158px, 38vw, 212px);
+  }
+  .latest {
+    padding: 18px 20px;
+    font-size: 13px;
+  }
+  .latest small {
+    font-size: 13px;
+  }
+  .latest strong {
+    font-size: 54px;
+  }
+  .latest strong em {
+    font-size: 14px;
+    margin-left: 0;
+  }
+  .numbers {
+    padding: 14px 0;
+  }
+  .numbers b {
+    font-size: 23px;
+  }
+  .numbers em {
+    font-size: 10px;
+  }
+  .numbers div {
+    padding-left: 12px;
+  }
+  .numbers small {
+    font-size: 12px;
+  }
+  .slot {
+    min-height: 55px;
+  }
+  .chart {
+    margin-top: 14px;
+    padding: 16px 12px;
+  }
+  .period button {
+    font-size: 11px;
+    padding: 8px;
+  }
+  .slots {
+    padding: 16px 18px 7px;
+  }
+  .heading > div {
+    min-width: 0;
+  }
+  .dayPicker {
+    width: max-content;
+  }
+  .heading h1 {
+    font-size: clamp(22px, 7vw, 31px);
+  }
+}
+@media (max-width: 415px) {
+  .heading .primary {
+    position: absolute;
+    right: 0;
+    top: -3px;
+  }
+  .heading h1 {
+    max-width: 58vw;
+  }
+  .numbers em {
+    display: block;
+  }
+  .slot strong {
+    font-size: 16px;
+  }
+  .numbers div {
+    padding-left: 16px;
+  }
+}
+@media (max-width: 1020px) {
+  .hills {
+    mask-image: linear-gradient(transparent, #000 22%);
+  }
+}
+@media (max-width: 370px) {
+  .heading .primary {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .heading h1 {
+    font-size: 21px;
+  }
+  .slot {
+    gap: 5px;
+    font-size: 13px;
+  }
+  .slot i {
+    width: 22px;
+  }
+  .slot em {
+    font-size: 10px;
+  }
+  .chart .row {
+    gap: 3px;
+  }
+  .chart h2 {
+    font-size: 18px;
+  }
+  .period button {
+    padding: 8px 5px;
   }
 }
