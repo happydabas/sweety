@@ -119,3 +119,83 @@ it("isolates accounts, limits doctors and revokes sessions", async () => {
     .expect(401);
   await b.post("/login").send(login).expect(200);
 });
+it("requires approval, explicit acceptance and active consent for every read", async () => {
+  const key = "review-test";
+  const app = api(db.query, undefined, key);
+  const doc = request.agent(app),
+    patient = request.agent(app),
+    other = request.agent(app);
+  const doctor = {
+    ...login,
+    email: "newdoc@example.org",
+    role: "doctor",
+    registration: "FAKE-345",
+    specialty: "Endocrinology",
+    clinic: "Test clinic",
+    review: "approved",
+    code: "DOC-11111",
+  };
+  await doc.post("/register").send(doctor).expect(200);
+  await patient
+    .post("/register")
+    .send({ ...login, email: "newpatient@example.org" })
+    .expect(200);
+  await other
+    .post("/register")
+    .send({ ...login, email: "other@example.org" })
+    .expect(200);
+  const p = (await patient.get("/me")).body.id;
+  const d = (await doc.get("/me")).body;
+  expect(d.review).toBe("pending");
+  expect(d.code).toBeNull();
+  await doc.get("/patients").expect(403);
+  await doc.post("/review").send({ action: "approved", id: d.id }).expect(403);
+  await request(app)
+    .post("/review")
+    .send({ key, action: "approved", id: d.id })
+    .expect(200);
+  const code = (await doc.get("/me")).body.code;
+  expect(code).toMatch(/^DOC-/);
+  await patient.post("/find-doctor").send({ code }).expect(200);
+  await patient.post("/readings").send(sample).expect(201);
+  const paths = [
+    "/readings?patient=" + p,
+    "/export?patient=" + p,
+    "/reports?date=2024-12-31&period=daily&patient=" + p,
+  ];
+  const send = () =>
+    patient.post("/connections").send({ action: "request", code });
+  const decide = (action: string) =>
+    doc.post("/connections").send({ action, id: p });
+  await send().expect(200);
+  await send().expect(409);
+  for (const path of paths) await doc.get(path).expect(403);
+  await patient
+    .post("/connections")
+    .send({ action: "accept", id: p })
+    .expect(403);
+  await decide("reject").expect(200);
+  expect((await patient.get("/connections")).body.notices[0].message).toContain(
+    "declined",
+  );
+  await send().expect(200);
+  await patient
+    .post("/connections")
+    .send({ action: "cancel", id: d.id })
+    .expect(200);
+  await decide("accept").expect(409);
+  await send().expect(200);
+  await decide("accept").expect(200);
+  for (const path of paths) await doc.get(path).expect(200);
+  await doc.post("/readings").send(sample).expect(403);
+  await other
+    .post("/connections")
+    .send({ action: "disconnect", id: d.id })
+    .expect(409);
+  await patient
+    .post("/connections")
+    .send({ action: "disconnect", id: d.id })
+    .expect(200);
+  for (const path of paths) await doc.get(path).expect(403);
+  expect((await doc.get("/patients")).body).toHaveLength(0);
+});
