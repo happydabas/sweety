@@ -217,9 +217,17 @@ function Home({
   );
   const latest = report?.rows.at(-1);
   const table = (items: Entry[]) => (
-    <section className="table">
+    <section className={tab === 1 ? "table history-list" : "table"}>
       {items.length ? (
         <>
+          {tab === 1 && (
+            <div className="record-head">
+              <span>Date</span>
+              <span>Time slot</span>
+              <span>Glucose</span>
+              {!doctor && <span>Actions</span>}
+            </div>
+          )}
           {items.map((r) => (
             <div className="record" key={r.id}>
               <span>{fmt(r.day, true)}</span>
@@ -402,7 +410,7 @@ function Home({
               </div>
             )}
             {tab === 1 && (
-              <div className="filters">
+              <div className="filters history-filters">
                 <label>
                   From
                   <input
@@ -469,7 +477,7 @@ function Home({
             ) : loading ? (
               <section className="loading">Loading readings…</section>
             ) : !person ? (
-              <section>
+              <section className="doctor-intro">
                 <small>Your doctor ID</small>
                 <h2>{user.code}</h2>
                 <p>
@@ -484,7 +492,7 @@ function Home({
               <>
                 {table(rows)}
                 <div className="row pages">
-                  <small>{total} readings</small>
+                  <small>{total} {total === 1 ? "reading" : "readings"}</small>
                   <div className="tools">
                     <button
                       disabled={page === 1}
@@ -573,15 +581,15 @@ function Home({
                             <i>
                               <Icon />
                             </i>
-                            {s}
+                            <span className="slot-name">{s}</span>
                             {r ? (
                               <strong>
                                 {r.value} <em>mg/dl</em>
                               </strong>
                             ) : doctor ? (
-                              <span>—</span>
+                              <span className="slot-missing">—</span>
                             ) : (
-                              <span>
+                              <span className="slot-add">
                                 <Plus />
                                 Add
                               </span>
